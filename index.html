@@ -855,6 +855,23 @@ button,summary,.item,.sg{touch-action:manipulation}
       <div class="row"><button class="btn" id="rgo">Hitung rute</button><button class="btn" id="rsw">Tukar</button><button class="btn" id="rnear">Terdekat dari saya</button><button class="btn" id="rclr">Hapus</button></div>
       <div id="rres"></div>
       </div></details>
+    <details open id="reco"><summary>Rekomendasi perumahan</summary><div>
+      <label class="f">Wilayah<select id="rw"><option value="">Semua wilayah</option></select></label>
+      <label class="f">Jenis<select id="rj"><option value="">Semua jenis</option></select></label>
+      <label class="f">Lokasi kerja / kampus (untuk jarak)<input type="text" id="rloc" placeholder="Belum dipilih" readonly></label>
+      <div class="row"><button class="btn" id="rlg">📍 Lokasi saya</button><button class="btn" id="rlm">🖱 Pilih di peta</button><button class="btn" id="rlc">Hapus</button></div>
+      <label class="f">Fasilitas yang dibutuhkan</label><div class="row" id="rfac"></div>
+      <label class="f">Anggaran maksimal (juta Rp)<input type="number" id="rbud" min="0" step="50" placeholder="mis. 1500"></label>
+      <label class="f">Ukuran kawasan<select id="rsz"><option value="0">Bebas</option><option value="1">Luas / besar</option><option value="-1">Kecil / eksklusif</option></select></label>
+      <label class="f">Usia kawasan<select id="rage"><option value="0">Bebas</option><option value="1">Baru</option><option value="-1">Sudah mapan</option></select></label>
+      <label class="f">Prioritas harga: <b id="vp">3</b>/3<input type="range" id="wp" min="0" max="3" value="3"></label>
+      <label class="f">Prioritas jarak: <b id="vd">3</b>/3<input type="range" id="wd" min="0" max="3" value="3"></label>
+      <label class="f">Prioritas fasilitas: <b id="vf">2</b>/3<input type="range" id="wf" min="0" max="3" value="2"></label>
+      <label class="f">Prioritas ukuran: <b id="vs">1</b>/3<input type="range" id="ws" min="0" max="3" value="1"></label>
+      <label class="f">Prioritas usia: <b id="va">1</b>/3<input type="range" id="wa" min="0" max="3" value="1"></label>
+      <div class="row"><button class="pri" id="rgo2">Cari rekomendasi</button></div>
+      <div id="rrec"></div>
+      </div></details>
     <details open><summary>Daftar (<span id="n"></span>)</summary><div id="list"></div></details>
     <div id="note">Bentuk area diambil dari <i>footprint</i> OpenStreetMap saat halaman dibuka (butuh internet, lalu disimpan di browser). Permukiman tanpa batas wilayah asli atau batas manual tidak ditampilkan pada peta. Atribut luas, unit, tahun, dan fasilitas pada data awal berupa <b>estimasi</b>. Data yang Anda tambah/ubah tersimpan di browser ini.<br><span id="fpst"></span> <button class="btn" id="fpre" style="padding:2px 9px;font-size:12px;margin-top:6px">Muat ulang bentuk</button></div>
   </div></aside>
@@ -880,6 +897,8 @@ button,summary,.item,.sg{touch-action:manipulation}
     <label class="f">Luas (ha)<input type="number" id="f-luas" min="0.01" step="0.1"></label>
     <label class="f">Jumlah unit<input type="number" id="f-unit" min="0"></label>
     <label class="f">Unit tersedia (siap huni)<input type="number" id="f-avail" min="0"></label>
+    <label class="f">Harga minimal (juta Rp, opsional)<input type="number" id="f-hmin" min="0" step="25" placeholder="kosong = estimasi"></label>
+    <label class="f">Harga maksimal (juta Rp, opsional)<input type="number" id="f-hmax" min="0" step="25" placeholder="kosong = estimasi"></label>
     <label class="f w2">Fasilitas (pisahkan dengan koma)<input type="text" id="f-fas" placeholder="Taman, Masjid, One Gate System"></label>
     <div class="w2"><label class="f">Lokasi &amp; area di peta</label>
       <div class="row" style="margin:6px 0"><button class="btn" id="pk-pt">📍 Pilih titik pusat</button><button class="btn" id="pk-rc">▭ Gambar area (2 klik)</button></div>
@@ -941,13 +960,18 @@ function chips(el,vals,set,colors){vals.forEach(v=>{const b=document.createEleme
 chips($("fj"),Object.keys(JC),st.j,JC);chips($("fw"),Object.keys(WC),st.w,WC);
 
 /* ---------- DETAIL ---------- */
+const HB={"Kota Bandung":{township:[3000,8000],perumahan:[1800,4500],cluster:[1500,3500]},"Kota Cimahi":{township:[1500,3500],perumahan:[700,2000],cluster:[900,2200]},"Kabupaten Bandung":{township:[1200,3000],perumahan:[500,1500],cluster:[700,1800]},"Kabupaten Bandung Barat":{township:[1200,3000],perumahan:[450,1400],cluster:[650,1700]}};
+function hargaOf(s){if(s.harga_min!=null&&s.harga_max!=null)return{min:s.harga_min,max:s.harga_max,est:false};
+ const b=(HB[s.wilayah]||HB["Kota Bandung"])[s.jenis]||[1000,2500],f=.85+.3*Math.min((s.fasilitas||[]).length,10)/10,r=v=>Math.round(v*f/25)*25;return{min:r(b[0]),max:r(b[1]),est:true}}
+const rpj=v=>v>=1000?(v/1000).toFixed(2).replace(/\.?0+$/,"").replace(".",",")+" M":v+" jt";
+const hargaTxt=s=>{const h=hargaOf(s);return`Rp ${rpj(h.min)} – ${rpj(h.max)}`+(h.est?" <i>(estimasi)</i>":"")};
 function availTxt(s){const n=s.unit_tersedia;if(n==null)return"Belum terdata";const t=s.jumlah_unit;
  return n===0?"Tidak ada (penuh)":`${fmt(n)} unit`+(t?` (${Math.round(n/t*100)}% dari ${fmt(t)} unit)`:"")}
 function show(s){st.sel=s;const f=s.fasilitas&&s.fasilitas.length?s.fasilitas.join(", "):"-";
  $("dbody").innerHTML=`<h2>${esc(s.nama)}</h2><span class="badge" style="border-color:${JC[s.jenis]}"><span class="dot" style="background:${JC[s.jenis]}"></span>${JN[s.jenis]}</span><span class="badge">${s.wilayah}</span>
  <span class="badge">${s.poly?"Batas manual":(FP[fk(s)]||FPN[nk(s)])?"Bentuk asli OSM":"Bentuk perkiraan"} · ${fmt(s.a)} ha</span>
  <dl><dt>Kecamatan</dt><dd>${esc(s.kecamatan||"-")}</dd><dt>Pengembang</dt><dd>${esc(s.pengembang||"Belum terdata")}</dd><dt>Tahun</dt><dd>${s.tahun_berdiri??"-"}</dd>
- <dt>Luas data</dt><dd>${s.luas_ha!=null?fmt(s.luas_ha)+" ha":"-"}</dd><dt>Unit</dt><dd>${fmt(s.jumlah_unit)}</dd><dt>Unit tersedia</dt><dd>${availTxt(s)}</dd><dt>Fasilitas</dt><dd>${esc(f)}</dd>
+ <dt>Luas data</dt><dd>${s.luas_ha!=null?fmt(s.luas_ha)+" ha":"-"}</dd><dt>Unit</dt><dd>${fmt(s.jumlah_unit)}</dd><dt>Unit tersedia</dt><dd>${availTxt(s)}</dd><dt>Kisaran harga</dt><dd>${hargaTxt(s)}</dd><dt>Fasilitas</dt><dd>${esc(f)}</dd>
  <dt>Pusat</dt><dd>${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</dd><dt>Sumber</dt><dd>${esc(s.sumber_data||"-")}</dd></dl>
  <div class="row" style="margin-top:12px"><button class="btn" id="dA">Rute dari sini</button><button class="btn" id="dB">Rute ke sini</button><button class="btn" id="dE">Ubah</button><button class="btn danger" id="dD">Hapus</button></div>
  <div class="row" style="margin-top:8px"><button class="btn" id="dP">Gambar batas manual</button>${s.poly?'<button class="btn" id="dPx">Hapus batas manual</button>':""}</div>
@@ -1046,6 +1070,7 @@ function endPick(){mode=null;p1=null;pl.clearLayers();banner("");polyPts=[];cons
 $("bcan").onclick=()=>{const wasForm=mode==="pt"||mode==="rc";endPick();if(wasForm)$("dlg").showModal()};
 map.on("mousemove",e=>{if(mode==="rc"&&p1){pl.clearLayers();L.rectangle([p1,e.latlng],{color:"#38bdf8",weight:2,dashArray:"5 5"}).addTo(pl)}});
 function onClick(e){const{lat,lng}=e.latlng;
+ if(mode==="reco"){recoLoc(lat,lng,"Titik peta ("+lat.toFixed(4)+", "+lng.toFixed(4)+")");endPick();return}
  if(mode==="poly"){polyAdd(e.latlng);return}
  if(mode==="A"||mode==="B"){const m=mode;endPick();setNode(m,{lat,lon:lng,label:`Titik peta (${lat.toFixed(4)}, ${lng.toFixed(4)})`})}
  else if(mode==="place"){const{s,cb}=placing;endPick();placing=null;s.lat=+lat.toFixed(6);s.lon=+lng.toFixed(6);s.b=sqB(lat,lng,s.luas_ha||2);s.a=+areaHa(s.b).toFixed(1);s.e=1;const w=whichW(lat,lng);if(w)s.wilayah=w;save();render();cb();show(s)}
@@ -1081,16 +1106,16 @@ document.querySelectorAll("#fjn button").forEach(b=>b.onclick=()=>{draft.jenis=b
 function openForm(rec){draft=rec?JSON.parse(JSON.stringify(rec)):{id:null,jenis:"perumahan",wilayah:"Kota Bandung",lat:null,lon:null,b:null,fasilitas:[]};$("ferr").textContent="";
  $("dtitle").textContent=rec?"Ubah Permukiman":"Tambah Permukiman";fillForm();$("dlg").showModal()}
 function fillForm(keep){if(!keep){$("f-nama").value=draft.nama||"";$("f-kec").value=draft.kecamatan||"";$("f-peng").value=draft.pengembang&&draft.pengembang!=="Belum terdata"?draft.pengembang:"";
- $("f-thn").value=draft.tahun_berdiri??"";$("f-luas").value=draft.luas_ha??"";$("f-unit").value=draft.jumlah_unit??"";$("f-avail").value=draft.unit_tersedia??"";$("f-fas").value=(draft.fasilitas||[]).join(", ")}
+ $("f-thn").value=draft.tahun_berdiri??"";$("f-luas").value=draft.luas_ha??"";$("f-unit").value=draft.jumlah_unit??"";$("f-avail").value=draft.unit_tersedia??"";$("f-hmin").value=draft.harga_min??"";$("f-hmax").value=draft.harga_max??"";$("f-fas").value=(draft.fasilitas||[]).join(", ")}
  $("f-wil").value=draft.wilayah;document.querySelectorAll("#fjn button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.j===draft.jenis));
  $("floc").innerHTML=draft.b?`<span class="badge">Pusat ${draft.lat}, ${draft.lon}</span><span class="badge">Area ± ${fmt(draft.a)} ha</span>`:`<span class="warn">Belum ada lokasi. Pilih titik atau gambar area di peta.</span>`}
 function readForm(){draft.nama=$("f-nama").value.trim();draft.wilayah=$("f-wil").value;draft.kecamatan=$("f-kec").value.trim();draft.pengembang=$("f-peng").value.trim()||"Belum terdata";
- draft.tahun_berdiri=$("f-thn").value?+$("f-thn").value:null;draft.luas_ha=$("f-luas").value?+$("f-luas").value:null;draft.jumlah_unit=$("f-unit").value!==""?+$("f-unit").value:null;draft.unit_tersedia=$("f-avail").value!==""?+$("f-avail").value:null;
+ draft.tahun_berdiri=$("f-thn").value?+$("f-thn").value:null;draft.luas_ha=$("f-luas").value?+$("f-luas").value:null;draft.jumlah_unit=$("f-unit").value!==""?+$("f-unit").value:null;draft.unit_tersedia=$("f-avail").value!==""?+$("f-avail").value:null;draft.harga_min=$("f-hmin").value!==""?+$("f-hmin").value:null;draft.harga_max=$("f-hmax").value!==""?+$("f-hmax").value:null;
  draft.fasilitas=$("f-fas").value.split(",").map(x=>x.trim()).filter(Boolean)}
 function pk(m){readForm();$("dlg").close();startPick(m)}
 $("pk-pt").onclick=()=>pk("pt");$("pk-rc").onclick=()=>pk("rc");
 $("dcl").onclick=$("fcan").onclick=()=>$("dlg").close();
-$("fsave").onclick=()=>{readForm();const e=[];if(draft.nama.length<3)e.push("Nama minimal 3 karakter");if(draft.unit_tersedia!=null&&draft.jumlah_unit!=null&&draft.unit_tersedia>draft.jumlah_unit)e.push("Unit tersedia tidak boleh melebihi jumlah unit");if(!draft.b)e.push("Lokasi belum dipilih");
+$("fsave").onclick=()=>{readForm();const e=[];if(draft.nama.length<3)e.push("Nama minimal 3 karakter");if(draft.unit_tersedia!=null&&draft.jumlah_unit!=null&&draft.unit_tersedia>draft.jumlah_unit)e.push("Unit tersedia tidak boleh melebihi jumlah unit");if((draft.harga_min==null)!==(draft.harga_max==null))e.push("Isi harga minimal dan maksimal sekaligus, atau kosongkan keduanya");if(draft.harga_min!=null&&draft.harga_max!=null&&draft.harga_min>draft.harga_max)e.push("Harga minimal tidak boleh melebihi harga maksimal");if(!draft.b)e.push("Lokasi belum dipilih");
  else if(draft.lat<-7.4||draft.lat>-6.5||draft.lon<107||draft.lon>108.2)e.push("Lokasi di luar Bandung Raya");
  if(draft.tahun_berdiri!=null&&(draft.tahun_berdiri<1900||draft.tahun_berdiri>2035))e.push("Tahun 1900–2035");if(draft.luas_ha!=null&&draft.luas_ha<=0)e.push("Luas harus > 0");
  if(e.length){$("ferr").textContent=e.join(" · ");return}
@@ -1167,8 +1192,8 @@ $("dtb").onclick=e=>{const b=e.target.closest("button");if(!b)return;const s=D.f
 $("pp").onclick=()=>{pg=Math.max(0,pg-1);buildTable()};$("pn").onclick=()=>{pg++;buildTable()};
 const dl=(n,t,m)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()};
 $("egj").onclick=()=>dl("permukiman-bandung-raya.geojson",JSON.stringify({type:"FeatureCollection",features:D.filter(s=>placed(s)&&hasBoundary(s)).map(s=>{const polys=s.poly?[[s.poly]]:(FP[fk(s)]||FPN[nk(s)]);const{b,e,poly,...properties}=s;return{type:"Feature",geometry:{type:"MultiPolygon",coordinates:polys.map(pg=>pg.map(r=>r.map(q=>[q[1],q[0]])))},properties}})},null,1),"application/geo+json");
-$("ecsv").onclick=()=>{const k=["nama","jenis","wilayah","kecamatan","pengembang","tahun_berdiri","luas_ha","jumlah_unit","unit_tersedia","lat","lon","sumber_data"];
- dl("permukiman-bandung-raya.csv",[k.join(","),...D.map(s=>k.map(c=>`"${String(s[c]??"").replace(/"/g,'""')}"`).join(","))].join("\n"),"text/csv")};
+$("ecsv").onclick=()=>{const k=["nama","jenis","wilayah","kecamatan","pengembang","tahun_berdiri","luas_ha","jumlah_unit","unit_tersedia","harga_min_juta","harga_max_juta","harga_sumber","lat","lon","sumber_data"];
+ dl("permukiman-bandung-raya.csv",[k.join(","),...D.map(s=>{const h=hargaOf(s);return{...s,harga_min_juta:h.min,harga_max_juta:h.max,harga_sumber:h.est?"estimasi":"input"}}).map(s=>k.map(c=>`"${String(s[c]??"").replace(/"/g,'""')}"`).join(","))].join("\n"),"text/csv")};
 $("rst").onclick=()=>{if(confirm("Kembalikan ke data awal? Semua perubahan Anda akan hilang.")){try{localStorage.removeItem(KEY)}catch(e){}D=load();st.sel=null;$("detail").style.display="none";render()}};
 
 /* ---------- VIEWS & THEME ---------- */
@@ -1198,5 +1223,45 @@ mq.addEventListener?mq.addEventListener("change",layout):mq.addListener(layout);
 addEventListener("resize",()=>{hh();setSheet(sheet,false)});addEventListener("orientationchange",()=>setTimeout(layout,250));
 new ResizeObserver(hh).observe($("top"));
 render();loadFP().finally(loadNodeShapes);layout();if(isMob())map.fitBounds([[-7.0,107.47],[-6.82,107.72]],{paddingTopLeft:[8,parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hh"))||110],paddingBottomRight:[8,PEEK+8],animate:false});new ResizeObserver(()=>map.invalidateSize()).observe($("map"));
+
+/* ---------- REKOMENDASI ---------- */
+let RLOC=null;const recoL=L.layerGroup().addTo(map);
+function recoLoc(la,lo,label){RLOC={lat:la,lon:lo};$("rloc").value=label;recoL.clearLayers();L.circleMarker([la,lo],{radius:7,color:"#fff",weight:2,fillColor:"#ef4444",fillOpacity:1,interactive:false}).addTo(recoL)}
+(function(){
+ $("rw").insertAdjacentHTML("beforeend",Object.keys(WC).map(w=>`<option>${w}</option>`).join(""));
+ $("rj").insertAdjacentHTML("beforeend",Object.keys(JC).map(k=>`<option value="${k}">${JN[k]}</option>`).join(""));
+ const fc={};SEED.forEach(s=>(s.fasilitas||[]).forEach(f=>fc[f]=(fc[f]||0)+1));
+ const top=Object.entries(fc).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x[0]);
+ $("rfac").innerHTML=top.map(f=>`<button class="chip" aria-pressed="false" data-f="${esc(f)}">${esc(f)}</button>`).join("");
+ $("rfac").onclick=e=>{const b=e.target.closest("button");if(b)b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true")};
+ [["wp","vp"],["wd","vd"],["wf","vf"],["ws","vs"],["wa","va"]].forEach(([a,b])=>$(a).oninput=()=>$(b).textContent=$(a).value);
+ $("rlm").onclick=()=>{if(isMob())setSheet("peek");mode="reco";banner("Klik lokasi kerja / kampus Anda di peta")};
+ $("rlc").onclick=()=>{RLOC=null;$("rloc").value="";recoL.clearLayers()};
+ $("rlg").onclick=()=>{if(!navigator.geolocation){$("rrec").innerHTML='<p class="warn">Browser tidak mendukung lokasi.</p>';return}
+  navigator.geolocation.getCurrentPosition(p=>recoLoc(p.coords.latitude,p.coords.longitude,"Lokasi saya"),()=>{$("rrec").innerHTML='<p class="warn">Lokasi ditolak atau tidak tersedia. Pakai "Pilih di peta".</p>'})};
+ $("rgo2").onclick=recoRun;
+})();
+function recoRun(){
+ const w=$("rw").value,j=$("rj").value,need=[...document.querySelectorAll("#rfac [aria-pressed=true]")].map(b=>b.dataset.f);
+ const W={p:+$("wp").value,d:+$("wd").value,f:+$("wf").value,s:+$("ws").value,a:+$("wa").value},sz=+$("rsz").value,ag=+$("rage").value;
+ const out=$("rrec");
+ if(W.d>0&&!RLOC){out.innerHTML='<p class="warn">Prioritas jarak aktif, tetapi lokasi belum dipilih. Pilih lokasi atau set prioritas jarak ke 0.</p>';return}
+ const bud=$("rbud").value!==""?+$("rbud").value:null;
+ if(W.p&&bud==null){out.innerHTML='<p class="warn">Prioritas harga aktif, tetapi anggaran belum diisi. Isi anggaran atau set prioritas harga ke 0.</p>';return}
+ if(!W.p&&!W.d&&!(W.f&&1)&&!(W.s&&sz)&&!(W.a&&ag)){out.innerHTML='<p class="warn">Tidak ada kriteria aktif. Naikkan prioritas atau pilih preferensi.</p>';return}
+ const C0=D.filter(s=>placed(s)&&hasBoundary(s)&&(!w||s.wilayah===w)&&(!j||s.jenis===j)),C=W.p&&bud!=null?C0.filter(s=>hargaOf(s).min<=bud):C0;
+ if(!C.length){out.innerHTML='<p class="warn">Tidak ada permukiman yang cocok'+(C0.length?' dengan anggaran tersebut (harga terendah semua kandidat di atas anggaran).':' dengan wilayah/jenis tersebut (hanya yang batasnya tampil di peta yang dinilai).')+'</p>';return}
+ const area=s=>+(s.luas_ha??s.a)||0,sortedA=C.map(area).sort((a,b)=>a-b),pct=v=>sortedA.filter(x=>x<=v).length/sortedA.length;
+ const maxF=Math.max(1,...C.map(s=>(s.fasilitas||[]).length)),MAXKM=20;
+ const R=C.map(s=>{let tot=0,sc=0;const why=[];
+  if(W.p&&bud!=null){const h=hargaOf(s),v=h.max<=h.min?1:Math.min(1,Math.max(0,(bud-h.min)/(h.max-h.min)));tot+=W.p;sc+=W.p*v;why.push(`Rp ${rpj(h.min)}–${rpj(h.max)}${h.est?" (est.)":""}`)}
+  if(W.d&&RLOC){const d=dist(RLOC.lat,RLOC.lon,s.lat,s.lon),v=Math.max(0,1-d/MAXKM);tot+=W.d;sc+=W.d*v;why.push(`${d.toFixed(1).replace(".",",")} km dari lokasi Anda`)}
+  if(W.f){const fs=s.fasilitas||[];let v;if(need.length){const m=need.filter(n=>fs.includes(n));v=m.length/need.length;why.push(`${m.length}/${need.length} fasilitas dibutuhkan`)}else{v=fs.length/maxF;why.push(`${fs.length} fasilitas`)}tot+=W.f;sc+=W.f*v}
+  if(W.s&&sz){const p=pct(area(s)),v=sz>0?p:1-p+1/sortedA.length;tot+=W.s;sc+=W.s*Math.min(1,v);why.push(`${fmt(area(s))} ha`)}
+  if(W.a&&ag){let v=.5;if(s.tahun_berdiri){const n=Math.min(1,Math.max(0,(s.tahun_berdiri-1990)/35));v=ag>0?n:1-n;why.push(`berdiri ${s.tahun_berdiri}`)}else why.push("tahun belum terdata");tot+=W.a;sc+=W.a*v}
+  return{s,score:tot?sc/tot:0,why}}).sort((a,b)=>b.score-a.score).slice(0,5);
+ out.innerHTML='<ol class="reco" style="padding-left:20px;margin:10px 0 6px">'+R.map((r,i)=>`<li style="margin:8px 0"><a href="#" data-i="${r.s.id}" style="color:var(--acc);font-weight:700">${esc(r.s.nama)}</a> <span class="badge">${Math.round(r.score*100)}%</span><br><span style="font-size:12.5px;color:var(--mut)">${esc(r.s.kecamatan||"")} · ${JN[r.s.jenis]} · ${esc(r.s.wilayah)}<br>${r.why.map(esc).join(" · ")}</span></li>`).join("")+'</ol><p style="font-size:12px;color:var(--mut);margin:0">Skor relatif terhadap '+C.length+' kandidat yang tampil di peta, bukan penilaian mutlak. Harga berupa estimasi kisaran per wilayah dan jenis (bukan data pasar per perumahan); ketersediaan unit belum dipakai.</p>';
+ out.onclick=e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();const s=D.find(x=>x.id===a.dataset.i);if(s)pick(s,true)};
+ if(R[0])pick(R[0].s,true)}
 </script>
 </body></html>
