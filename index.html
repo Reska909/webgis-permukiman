@@ -836,7 +836,7 @@ button,summary,.item,.sg{touch-action:manipulation}
 <div id="app">
   <div id="map" class="osm"></div>
   <header id="top" class="glass">
-    <h1>WEBGIS <em>PERMUKIMAN</em> BANDUNG RAYA<small>Teknologi Pemetaan Berbasis Web · <span id="cnt"></span> permukiman terpetakan</small></h1>
+    <h1>WEBGIS <em>PERMUKIMAN</em> BANDUNG RAYA<small>Teknologi Pemetaan Berbasis Web · <span id="cnt"></span> dari <span id="cnt2"></span> permukiman tampil di peta</small></h1>
     <nav class="seg"><button id="v-map" aria-selected="true">Peta</button><button id="v-stat" aria-selected="false">Statistik</button><button id="v-data" aria-selected="false">Kelola Data</button></nav>
     <div class="seg" id="styles"><button data-s="dark" aria-pressed="false">Gelap</button><button data-s="light" aria-pressed="false">Terang</button></div>
   </header>
@@ -983,17 +983,22 @@ function show(s){st.sel=s;const f=s.fasilitas&&s.fasilitas.length?s.fasilitas.jo
 function fit(s){const mob=isMob(),H=innerHeight,hh=parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hh"))||84;
  map.flyToBounds([[s.b[0],s.b[2]],[s.b[1],s.b[3]]],mob?{paddingTopLeft:[24,hh+14],paddingBottomRight:[24,PEEK+Math.min(.4*H,340)+18],maxZoom:17,duration:1,easeLinearity:.25}:{paddingTopLeft:[380,hh+10],paddingBottomRight:[350,24],maxZoom:17,duration:1,easeLinearity:.25})}
 function pick(s,fly){show(s);if(isMob())setSheet("peek");if(fly)fit(s);drawAreas()}
+function updCnt(){const a=fA(),pf=D.filter(s=>placed(s)&&(!st.j.size||st.j.has(s.jenis))&&(!st.w.size||st.w.has(s.wilayah)));
+ $("cnt").textContent=a.length;$("cnt2").textContent=pf.length;
+ const c={};a.forEach(s=>c[s.jenis]=(c[s.jenis]||0)+1);
+ let h=Object.keys(JC).map(k=>`<span><span class="dot" style="background:${JC[k]}"></span>${k} <b>${c[k]||0}</b></span>`).join("");
+ const nb=pf.length-a.length;if(nb>0)h+=`<span class="warn">${nb} berkoordinat tapi belum punya batas (tidak tampil, lihat Statistik)</span>`;
+ const un=D.filter(s=>!placed(s)).length;if(un)h+=`<span class="warn">${un} belum berkoordinat (lihat Kelola Data)</span>`;
+ $("legend").innerHTML=h}
 function drawAreas(){al.clearLayers();sl.clearLayers();const hov=matchMedia("(hover:hover)").matches;
  [...fA()].sort((a,b)=>((st.sel&&st.sel.id===a.id)-(st.sel&&st.sel.id===b.id))||(b.a||0)-(a.a||0)).forEach(s=>{const sel=st.sel&&st.sel.id===s.id,c=JC[s.jenis];
   const p=L.polygon(latlngsOf(s),{color:sel?"#fff":c,fillColor:c,weight:sel?3:1.6,fillOpacity:sel?.62:.4,bubblingMouseEvents:false})
    .bindTooltip(`<b>${esc(s.nama)}</b><br>${esc(s.kecamatan||"")}`,{sticky:true}).on("click",e=>mode?onClick(e):pick(s,false));
   if(hov&&!sel)p.on("mouseover",()=>p.setStyle({fillOpacity:.7})).on("mouseout",()=>p.setStyle({fillOpacity:.4}));p.addTo(al);
-  if(sel)L.marker([s.lat,s.lon],{icon:L.divIcon({className:"",html:'<div class="ring"></div>',iconSize:[20,20],iconAnchor:[10,10]}),interactive:false,keyboard:false}).addTo(sl)})}
-function render(){const d=filt(),a=fA();$("n").textContent=d.length;$("cnt").textContent=a.length;drawAreas();
+  if(sel)L.marker([s.lat,s.lon],{icon:L.divIcon({className:"",html:'<div class="ring"></div>',iconSize:[20,20],iconAnchor:[10,10]}),interactive:false,keyboard:false}).addTo(sl)});updCnt()}
+function render(){const d=filt(),a=fA();$("n").textContent=d.length;drawAreas();
  const l=$("list");l.innerHTML="";[...d].sort((x,y)=>x.nama.localeCompare(y.nama)).forEach((s,i)=>{const e=document.createElement("div");e.className="item";e.style.setProperty("--c",JC[s.jenis]);e.style.setProperty("--i",Math.min(i,14));
   e.innerHTML=`<b>${esc(s.nama)}</b><span>${esc(s.kecamatan||"")} · ${s.wilayah}</span>`;e.onclick=()=>pick(s,true);l.appendChild(e)});
- const c={};a.forEach(s=>c[s.jenis]=(c[s.jenis]||0)+1);$("legend").innerHTML=Object.keys(JC).map(k=>`<span><span class="dot" style="background:${JC[k]}"></span>${k} <b>${c[k]||0}</b></span>`).join("");
- const un=D.filter(s=>!placed(s)).length;if(un)$("legend").innerHTML+=`<span class="warn">${un} belum berkoordinat (lihat Kelola Data)</span>`;
  buildSel();if($("stats").style.display==="grid")buildStats();if($("dview").style.display==="block")buildTable()}
 function rank(q){q=q.toLowerCase().trim();if(q.length<2)return[];const tk=q.split(/\s+/),out=[];D.forEach(s=>{const n=s.nama.toLowerCase();let sc=0;
  if(n===q)sc=100;else if(n.startsWith(q))sc=80;else if(n.split(/\s+/).some(w=>w.startsWith(q)))sc=60;else if(n.includes(q))sc=45;else if(tk.length>1&&tk.every(t=>n.includes(t)))sc=35;else if(((s.kecamatan||"")+" "+(s.pengembang||"")).toLowerCase().includes(q))sc=10;
@@ -1054,7 +1059,7 @@ async function loadNodeShapes(){
    const nmd=re?els.filter(e=>e.tags&&e.tags.name&&re.test(e.tags.name)):[];
    const pool=(nmd.length?nmd:els).filter(e=>ha(e)<400).sort((a,b)=>ha(a)-ha(b));
    FPN[nk(s)]=pool.length?[[pool[0].geometry.map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)])]]:0;
-   saveFPN();drawAreas();
+   saveFPN();render();
   }catch(e){$("fpst").textContent="Pencarian batas area terhenti (server sibuk). Coba lagi nanti.";loadingN=false;return}
   await new Promise(r=>setTimeout(r,1500));
  }
@@ -1166,12 +1171,14 @@ function bars(rows){const mx=Math.max(...rows.map(r=>r[1]),1);return rows.map(r=
 function buildStats(){const P=D.filter(placed),cnt=k=>P.reduce((m,s)=>(m[s[k]]=(m[s[k]]||0)+1,m),{}),w=cnt("wilayah"),j=cnt("jenis"),sum=k=>P.reduce((a,s)=>a+(+s[k]||0),0);
  const bins={};P.forEach(s=>{if(s.tahun_berdiri){const b=Math.floor(s.tahun_berdiri/5)*5;bins[b]=(bins[b]||0)+1}});const tot=P.length||1;let acc=0;
  const grad=Object.keys(JC).map(k=>{const a=acc/tot*100;acc+=(j[k]||0);return`${JC[k]} ${a}% ${acc/tot*100}%`}).join(",");
- $("stats").innerHTML=`<div class="kpi"><div><b>${P.length}</b>Total permukiman</div><div><b>${fmt(Math.round(sum("luas_ha")))} ha</b>Total luas</div><div><b>${fmt(sum("jumlah_unit"))}</b>Total unit</div><div><b>${fmt(sum("unit_tersedia"))}</b>Unit tersedia</div><div><b>${Object.keys(w).length}</b>Wilayah</div></div>
- <div class="card"><h3>Permukiman per wilayah</h3>${bars(Object.keys(WC).map(k=>[k,w[k]||0,WC[k]]))}</div>
- <div class="card"><h3>Proporsi jenis</h3><div class="donut" style="background:conic-gradient(${grad})"></div><div class="leg">${Object.keys(JC).map(k=>`<span><span class="dot" style="background:${JC[k]}"></span>${k} (${j[k]||0})</span>`).join("")}</div></div>
+ $("stats").innerHTML=`<div class="kpi"><div><b>${D.length}</b>Total data</div><div><b>${P.length}</b>Berkoordinat</div><div><b>${P.filter(hasBoundary).length}</b>Tampil di peta</div><div><b>${fmt(Math.round(sum("luas_ha")))} ha</b>Total luas</div><div><b>${fmt(sum("jumlah_unit"))}</b>Total unit</div><div><b>${fmt(sum("unit_tersedia"))}</b>Unit tersedia</div><div><b>${Object.keys(w).length}</b>Wilayah</div></div>
+ <div class="card"><h3>Permukiman berkoordinat per wilayah</h3>${bars(Object.keys(WC).map(k=>[k,w[k]||0,WC[k]]))}</div>
+ <div class="card"><h3>Proporsi jenis (berkoordinat)</h3><div class="donut" style="background:conic-gradient(${grad})"></div><div class="leg">${Object.keys(JC).map(k=>`<span><span class="dot" style="background:${JC[k]}"></span>${k} (${j[k]||0})</span>`).join("")}</div></div>
  <div class="card" style="grid-column:1/-1"><h3>Tren tahun berdiri, per 5 tahun</h3>${bars(Object.keys(bins).sort().map(k=>[k+"–"+(+k+4),bins[k],"var(--acc)"]))}</div>
  <div class="card" style="grid-column:1/-1"><h3>10 permukiman dengan unit tersedia terbanyak</h3>${P.some(s=>s.unit_tersedia>0)?bars([...P].filter(s=>s.unit_tersedia>0).sort((a,b)=>b.unit_tersedia-a.unit_tersedia).slice(0,10).map(s=>[s.nama,s.unit_tersedia,JC[s.jenis]])):'<span class="warn">Belum ada data unit tersedia. Isi lewat Kelola Data → Ubah.</span>'}</div>
- <div class="card" style="grid-column:1/-1"><h3>10 area terluas</h3>${bars([...P].sort((a,b)=>b.a-a.a).slice(0,10).map(s=>[s.nama,s.a,JC[s.jenis]]))}</div>`}
+ <div class="card" style="grid-column:1/-1"><h3>10 area terluas</h3>${bars([...P].sort((a,b)=>b.a-a.a).slice(0,10).map(s=>[s.nama,s.a,JC[s.jenis]]))}</div>
+ ${(()=>{const nb=P.filter(s=>!hasBoundary(s));return`<div class="card" style="grid-column:1/-1"><h3>Berkoordinat tapi belum tampil di peta (${nb.length})</h3>${nb.length?`<div style="display:flex;flex-wrap:wrap;gap:6px">${nb.map(s=>`<button class="chip" data-nb="${s.id}">${esc(s.nama)}</button>`).join("")}</div><p style="font-size:12.5px;margin:10px 0 0;opacity:.75">Belum ada batas wilayah dari OpenStreetMap. Klik nama, lalu pilih "Gambar batas manual" di panel detail. Daftar ini berkurang saat pencarian batas OSM selesai.</p>`:"<span>Semua permukiman berkoordinat sudah tampil di peta.</span>"}</div>`})()}`;
+ $("stats").onclick=e=>{const b=e.target.closest("[data-nb]");if(!b)return;const s=D.find(x=>x.id===b.dataset.nb);if(s){view("map");show(s);map.setView([s.lat,s.lon],16)}}}
 
 /* ---------- KELOLA DATA ---------- */
 let sk="nama",sd=1,pg=0;const PS=15;
